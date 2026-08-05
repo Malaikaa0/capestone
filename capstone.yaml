@@ -1,0 +1,357 @@
+# Capestone - Capstone Configuration
+# Machine-readable manifest for automated evaluation
+
+project:
+  name: "Capestone"
+  description: "Embeddable form widgets with geo enrichment, spam protection, and multi-tenant SaaS dashboard"
+  author: "Malaika"
+  institution: "FAST-NUCES Islamabad"
+  type: "SaaS Web Application"
+
+technology_stack:
+  backend:
+    runtime: "Node.js 18+"
+    framework: "Express 4.18"
+    language: "TypeScript 5.3"
+    database: "PostgreSQL (via Supabase)"
+    authentication: "Supabase Auth (JWT)"
+  frontend:
+    framework: "React 18"
+    bundler: "Vite 5"
+    language: "TypeScript 5.3"
+    styling: "Tailwind CSS 3.4"
+  widget:
+    language: "Vanilla JavaScript"
+    dependencies: "None (self-contained)"
+
+setup:
+  prerequisites:
+    - "Node.js 18 or higher"
+    - "npm 9 or higher"
+    - "Supabase account (free tier)"
+  
+  database:
+    provider: "Supabase"
+    schema_file: "backend/database.sql"
+    setup_instructions: |
+      1. Create Supabase project at https://supabase.com
+      2. Go to SQL Editor
+      3. Copy contents of backend/database.sql
+      4. Execute SQL to create tables and indexes
+      5. Verify tables exist: widgets, submissions
+  
+  backend:
+    directory: "backend"
+    install: "npm install"
+    env_file: ".env"
+    env_template: ".env.example"
+    required_env_vars:
+      - "SUPABASE_URL"
+      - "SUPABASE_ANON_KEY"
+      - "SUPABASE_SERVICE_ROLE_KEY"
+      - "FRONTEND_URL"
+      - "PORT"
+      - "GEO_PROVIDER_A"
+      - "GEO_PROVIDER_B"
+  
+  frontend:
+    directory: "frontend"
+    install: "npm install"
+    env_file: ".env"
+    env_template: ".env.example"
+    required_env_vars:
+      - "VITE_SUPABASE_URL"
+      - "VITE_SUPABASE_ANON_KEY"
+      - "VITE_BACKEND_URL"
+
+run:
+  backend:
+    directory: "backend"
+    command: "npm run dev"
+    port: 3001
+    health_check: "http://localhost:3001/health"
+  
+  frontend:
+    directory: "frontend"
+    command: "npm run dev"
+    port: 5173
+    url: "http://localhost:5173"
+
+seed:
+  required: false
+  note: "No seed data required. Create user account via signup page."
+
+test:
+  directory: "backend"
+  command: "npm test"
+  framework: "Jest 29"
+  coverage: true
+  timeout: 30000
+  test_files:
+    - "src/routes/__tests__/submissions.test.ts"
+    - "src/routes/__tests__/widgets.test.ts"
+    - "src/services/__tests__/geoEnrich.test.ts"
+
+build:
+  backend:
+    directory: "backend"
+    command: "npm run build"
+    output: "dist/"
+  
+  frontend:
+    directory: "frontend"
+    command: "npm run build"
+    output: "dist/"
+
+base_url: "http://localhost:3001"
+
+endpoints:
+  public:
+    - method: "GET"
+      path: "/health"
+      description: "Health check endpoint"
+      auth_required: false
+    
+    - method: "GET"
+      path: "/widget.v1.js"
+      description: "Embeddable widget script (versioned, cached 1 year)"
+      auth_required: false
+    
+    - method: "GET"
+      path: "/api/widget/:apiKey"
+      description: "Fetch widget configuration (public, cached 60s)"
+      auth_required: false
+    
+    - method: "POST"
+      path: "/api/submit/:apiKey"
+      description: "Submit form data (rate limited: 10/15min per IP)"
+      auth_required: false
+      rate_limited: true
+      request_body:
+        data: "object (form fields)"
+        submissionKey: "string (idempotency key)"
+        website: "string (honeypot field)"
+      response:
+        success: "boolean"
+        data: "object"
+  
+  authenticated:
+    - method: "POST"
+      path: "/api/auth/signup"
+      description: "Create new account"
+      auth_required: false
+      request_body:
+        email: "string (email format)"
+        password: "string (min 8 chars)"
+    
+    - method: "POST"
+      path: "/api/auth/login"
+      description: "Login to existing account"
+      auth_required: false
+      request_body:
+        email: "string"
+        password: "string"
+    
+    - method: "POST"
+      path: "/api/auth/logout"
+      description: "Logout current session"
+      auth_required: true
+    
+    - method: "GET"
+      path: "/api/widgets"
+      description: "List authenticated user's widgets"
+      auth_required: true
+      multi_tenant_isolated: true
+    
+    - method: "POST"
+      path: "/api/widgets"
+      description: "Create new widget (generates API key)"
+      auth_required: true
+      request_body:
+        name: "string"
+        fields: "array of field objects"
+    
+    - method: "GET"
+      path: "/api/widgets/:id"
+      description: "Get single widget details"
+      auth_required: true
+      multi_tenant_isolated: true
+    
+    - method: "DELETE"
+      path: "/api/widgets/:id"
+      description: "Delete widget"
+      auth_required: true
+      multi_tenant_isolated: true
+    
+    - method: "GET"
+      path: "/api/submissions/:widgetId"
+      description: "List submissions for widget (with geo data)"
+      auth_required: true
+      multi_tenant_isolated: true
+
+features:
+  core:
+    - "Supabase JWT authentication"
+    - "Multi-tenant data isolation (query-level enforcement)"
+    - "Widget CRUD with auto-generated API keys"
+    - "Embeddable vanilla JS widget (self-contained, <10KB)"
+    - "Form submission endpoint (public, CORS enabled)"
+    - "Submissions dashboard with filtering"
+  
+  security:
+    - "Rate limiting (10 submissions per IP per 15min)"
+    - "Honeypot spam detection (silent rejection)"
+    - "Input validation with Zod schemas"
+    - "IP address hashing (SHA-256)"
+    - "JWT token verification on protected routes"
+    - "Multi-tenant isolation (all queries filter by business_id)"
+    - "CORS configured (public: *, protected: specific origin)"
+  
+  advanced:
+    - "Geo enrichment with fallback chain (ip-api.com → ipapi.co)"
+    - "Idempotency (submission_key uniqueness)"
+    - "Graceful degradation (core save never fails)"
+    - "Background email notifications (setImmediate)"
+    - "Versioned widget with long cache headers (1 year)"
+    - "Short cache for widget config (60 seconds)"
+  
+  data_enrichment:
+    - "Geo-location (country, city, provider)"
+    - "Origin URL tracking"
+    - "Timestamp tracking"
+    - "IP hashing for privacy"
+
+testing:
+  coverage:
+    statements: ">80%"
+    branches: ">75%"
+    functions: ">80%"
+    lines: ">80%"
+  
+  required_test_cases:
+    - "CORS preflight OPTIONS request"
+    - "Invalid payload (missing required fields)"
+    - "Oversized payload (>1MB)"
+    - "Rate limiting (burst of 11 requests)"
+    - "Honeypot detection (filled hidden field)"
+    - "Geo enrichment from provider A"
+    - "Geo fallback to provider B when A fails"
+    - "Both geo providers fail (still saves)"
+    - "Idempotency (duplicate submission key)"
+    - "Authentication required on protected routes"
+    - "Multi-tenant isolation (cross-tenant access blocked)"
+
+documentation:
+  files:
+    - path: "README.md"
+      description: "Project overview and quick start"
+    
+    - path: "SETUP.md"
+      description: "Detailed setup instructions with database schema"
+    
+    - path: "EVIDENCE.md"
+      description: "Proof of implementation for each requirement"
+      required_by: "PDF specification"
+    
+    - path: "BUILDLOG.md"
+      description: "Development log tracking AI usage vs manual work"
+      required_by: "PDF specification"
+    
+    - path: "backend/TEST_RESULTS.md"
+      description: "Test strategy and coverage report"
+    
+    - path: "backend/database.sql"
+      description: "Complete database schema with indexes and RLS policies"
+
+limitations:
+  known_issues:
+    - "Email notifications are stubbed (console.log only)"
+    - "No file upload support (by design)"
+    - "No analytics dashboard (out of scope)"
+    - "Geo enrichment subject to free tier rate limits"
+    - "No payment processing (future enhancement)"
+  
+  production_requirements:
+    - "Setup SendGrid/Mailgun for email notifications"
+    - "Configure production Supabase instance"
+    - "Set up SSL certificates"
+    - "Configure production CORS origins"
+    - "Set up monitoring (Sentry, LogRocket, etc.)"
+    - "Add backup strategy for database"
+
+deployment:
+  backend:
+    recommended: "Render.com (free tier)"
+    alternatives: ["Railway.app", "Fly.io", "Heroku"]
+    env_vars_required: true
+  
+  frontend:
+    recommended: "Vercel (free tier)"
+    alternatives: ["Netlify", "Cloudflare Pages"]
+    env_vars_required: true
+  
+  database:
+    provider: "Supabase (free tier)"
+    backup: "Automatic via Supabase"
+
+evaluation:
+  demo_url: "TBD (after deployment)"
+  
+  key_demonstrations:
+    - "Create widget in dashboard"
+    - "Copy script tag and embed in test HTML page"
+    - "Submit form from embedded widget"
+    - "View submission in dashboard with geo data"
+    - "Show honeypot detection (bot submission blocked)"
+    - "Show rate limiting (429 response after 10 requests)"
+    - "Show multi-tenant isolation (can't access other user's data)"
+  
+  test_scenarios:
+    - scenario: "Happy path"
+      steps:
+        - "Sign up new business account"
+        - "Create widget with 2-3 fields"
+        - "Embed widget in test HTML page"
+        - "Submit form with valid data"
+        - "View submission in dashboard"
+      expected: "Submission appears with geo data"
+    
+    - scenario: "Spam protection"
+      steps:
+        - "Submit form with honeypot field filled"
+      expected: "Returns 200 but doesn't save to database"
+    
+    - scenario: "Rate limiting"
+      steps:
+        - "Send 11 rapid POST requests to /api/submit/:apiKey"
+      expected: "First 10 succeed (200), 11th returns 429"
+    
+    - scenario: "Idempotency"
+      steps:
+        - "Submit form with submissionKey=ABC123"
+        - "Submit again with same submissionKey"
+      expected: "Only one row in database"
+    
+    - scenario: "Geo fallback"
+      steps:
+        - "Submit from public IP"
+        - "Check database geo_provider field"
+      expected: "Provider name populated (ip-api.com or ipapi.co)"
+    
+    - scenario: "Multi-tenant isolation"
+      steps:
+        - "Login as User A, create widget"
+        - "Login as User B, try to access User A's widget ID"
+      expected: "404 Not Found (access denied)"
+
+contact:
+  developer: "Malaika"
+  institution: "FAST-NUCES Islamabad"
+  program: "Software Engineering"
+  email: "TBD"
+
+metadata:
+  created: "2026-08-03"
+  last_updated: "2026-08-03"
+  version: "1.0.0"
+  license: "MIT"
