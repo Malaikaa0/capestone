@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import CreateWidget from './pages/CreateWidget'
 import WidgetDetail from './pages/WidgetDetail'
 import Submissions from './pages/Submissions'
+import Analytics from './pages/Analytics'
 
 // Protected Route - requires authentication
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -100,6 +101,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <Submissions />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute>
+                <Analytics />
               </ProtectedRoute>
             }
           />

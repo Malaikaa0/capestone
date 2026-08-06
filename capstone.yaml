@@ -19,7 +19,6 @@ technology_stack:
     framework: "React 18"
     bundler: "Vite 5"
     language: "TypeScript 5.3"
-    styling: "Tailwind CSS 3.4"
   widget:
     language: "Vanilla JavaScript"
     dependencies: "None (self-contained)"
@@ -29,7 +28,7 @@ setup:
     - "Node.js 18 or higher"
     - "npm 9 or higher"
     - "Supabase account (free tier)"
-  
+
   database:
     provider: "Supabase"
     schema_file: "backend/database.sql"
@@ -39,7 +38,7 @@ setup:
       3. Copy contents of backend/database.sql
       4. Execute SQL to create tables and indexes
       5. Verify tables exist: widgets, submissions
-  
+
   backend:
     directory: "backend"
     install: "npm install"
@@ -53,15 +52,14 @@ setup:
       - "PORT"
       - "GEO_PROVIDER_A"
       - "GEO_PROVIDER_B"
-  
+      - "PUBLIC_BASE_URL"
+
   frontend:
     directory: "frontend"
     install: "npm install"
     env_file: ".env"
     env_template: ".env.example"
     required_env_vars:
-      - "VITE_SUPABASE_URL"
-      - "VITE_SUPABASE_ANON_KEY"
       - "VITE_BACKEND_URL"
 
 run:
@@ -70,7 +68,7 @@ run:
     command: "npm run dev"
     port: 3001
     health_check: "http://localhost:3001/health"
-  
+
   frontend:
     directory: "frontend"
     command: "npm run dev"
@@ -79,7 +77,7 @@ run:
 
 seed:
   required: false
-  note: "No seed data required. Create user account via signup page."
+  note: "Create a user account via signup and create a widget from the dashboard."
 
 test:
   directory: "backend"
@@ -97,7 +95,7 @@ build:
     directory: "backend"
     command: "npm run build"
     output: "dist/"
-  
+
   frontend:
     directory: "frontend"
     command: "npm run build"
@@ -111,17 +109,17 @@ endpoints:
       path: "/health"
       description: "Health check endpoint"
       auth_required: false
-    
+
     - method: "GET"
       path: "/widget.v1.js"
       description: "Embeddable widget script (versioned, cached 1 year)"
       auth_required: false
-    
+
     - method: "GET"
       path: "/api/widget/:apiKey"
       description: "Fetch widget configuration (public, cached 60s)"
       auth_required: false
-    
+
     - method: "POST"
       path: "/api/submit/:apiKey"
       description: "Submit form data (rate limited: 10/15min per IP)"
@@ -134,7 +132,7 @@ endpoints:
       response:
         success: "boolean"
         data: "object"
-  
+
   authenticated:
     - method: "POST"
       path: "/api/auth/signup"
@@ -143,7 +141,7 @@ endpoints:
       request_body:
         email: "string (email format)"
         password: "string (min 8 chars)"
-    
+
     - method: "POST"
       path: "/api/auth/login"
       description: "Login to existing account"
@@ -151,18 +149,18 @@ endpoints:
       request_body:
         email: "string"
         password: "string"
-    
+
     - method: "POST"
       path: "/api/auth/logout"
       description: "Logout current session"
       auth_required: true
-    
+
     - method: "GET"
       path: "/api/widgets"
       description: "List authenticated user's widgets"
       auth_required: true
       multi_tenant_isolated: true
-    
+
     - method: "POST"
       path: "/api/widgets"
       description: "Create new widget (generates API key)"
@@ -170,34 +168,39 @@ endpoints:
       request_body:
         name: "string"
         fields: "array of field objects"
-    
+
     - method: "GET"
       path: "/api/widgets/:id"
       description: "Get single widget details"
       auth_required: true
       multi_tenant_isolated: true
-    
+
     - method: "DELETE"
       path: "/api/widgets/:id"
       description: "Delete widget"
       auth_required: true
       multi_tenant_isolated: true
-    
+
     - method: "GET"
       path: "/api/submissions/:widgetId"
       description: "List submissions for widget (with geo data)"
       auth_required: true
       multi_tenant_isolated: true
 
+    - method: "GET"
+      path: "/api/submissions/analytics"
+      description: "Return submission analytics for the authenticated tenant"
+      auth_required: true
+
 features:
   core:
     - "Supabase JWT authentication"
     - "Multi-tenant data isolation (query-level enforcement)"
     - "Widget CRUD with auto-generated API keys"
-    - "Embeddable vanilla JS widget (self-contained, <10KB)"
+    - "Embeddable vanilla JS widget (self-contained)"
     - "Form submission endpoint (public, CORS enabled)"
     - "Submissions dashboard with filtering"
-  
+
   security:
     - "Rate limiting (10 submissions per IP per 15min)"
     - "Honeypot spam detection (silent rejection)"
@@ -206,7 +209,7 @@ features:
     - "JWT token verification on protected routes"
     - "Multi-tenant isolation (all queries filter by business_id)"
     - "CORS configured (public: *, protected: specific origin)"
-  
+
   advanced:
     - "Geo enrichment with fallback chain (ip-api.com → ipapi.co)"
     - "Idempotency (submission_key uniqueness)"
@@ -214,7 +217,7 @@ features:
     - "Background email notifications (setImmediate)"
     - "Versioned widget with long cache headers (1 year)"
     - "Short cache for widget config (60 seconds)"
-  
+
   data_enrichment:
     - "Geo-location (country, city, provider)"
     - "Origin URL tracking"
@@ -227,7 +230,7 @@ testing:
     branches: ">75%"
     functions: ">80%"
     lines: ">80%"
-  
+
   required_test_cases:
     - "CORS preflight OPTIONS request"
     - "Invalid payload (missing required fields)"
@@ -245,19 +248,12 @@ documentation:
   files:
     - path: "README.md"
       description: "Project overview and quick start"
-    
-    - path: "SETUP.md"
-      description: "Detailed setup instructions with database schema"
-    
     - path: "EVIDENCE.md"
       description: "Proof of implementation for each requirement"
       required_by: "PDF specification"
-    
     - path: "BUILDLOG.md"
       description: "Development log tracking AI usage vs manual work"
       required_by: "PDF specification"
-    
-    - path: "backend/TEST_RESULTS.md"
       description: "Test strategy and coverage report"
     
     - path: "backend/database.sql"

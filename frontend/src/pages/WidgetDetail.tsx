@@ -41,9 +41,9 @@ export default function WidgetDetail() {
     }
   }
 
-  const embedCode = widget 
-    ? `<script src="${window.location.origin}/widget.v1.js" data-api-key="${widget.api_key}"></script>` 
-    : ''
+  const embedCode = widget?.embed_snippet || (widget
+    ? `<script src="${window.location.origin}/widget.v1.js?id=${widget.id}"></script>`
+    : '')
 
   if (loading) {
     return (

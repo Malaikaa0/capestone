@@ -72,17 +72,23 @@ app.use((req, res) => {
 })
 
 // Error handler
-app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error('[ERROR]:', err.message)
-  
-  // Handle payload too large error
-  if (err.message.includes('too large')) {
+
+  if (err.type === 'entity.too.large' || err.message?.includes('too large')) {
     return res.status(413).json({
       success: false,
       error: 'Payload too large'
     })
   }
-  
+
+  if (err.type === 'entity.parse.failed' || err.status === 400 || err.name === 'SyntaxError') {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid JSON payload'
+    })
+  }
+
   res.status(500).json({
     success: false,
     error: 'Internal server error'

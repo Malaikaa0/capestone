@@ -21,7 +21,7 @@ export default function Dashboard() {
       setLoading(true)
       setError('')
       const response = await widgetsApi.list()
-      setWidgets(response.widgets || [])
+      setWidgets(response.widgets || response.data || [])
     } catch (err: any) {
       setError(err.message || 'Failed to load widgets')
     } finally {

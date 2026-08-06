@@ -19,6 +19,7 @@ export type Widget = {
   name: string
   fields: Field[]
   api_key: string
+  embed_snippet?: string
   created_at: string
 }
 

@@ -10,35 +10,42 @@ const router = Router()
 // All routes require authentication
 router.use(authenticate)
 
-// Debug middleware to confirm we reach here after auth
-router.use((req, res, next) => {
-  console.log(`[widgets] [MIDDLEWARE] ✅ Reached widgets router after auth`)
-  console.log(`[widgets] [MIDDLEWARE] Path: ${req.path}, Method: ${req.method}`)
-  next()
-})
-
 // Field schema for widget configuration
 const FieldSchema = z.object({
-  name: z.string().min(1, 'Field name is required'),
+  name: z.string().trim().min(1, 'Field name is required'),
+  label: z.string().trim().min(1, 'Field label is required'),
   type: z.enum(['text', 'email', 'textarea', 'number']),
   required: z.boolean().default(false),
   placeholder: z.string().optional()
 })
 
 const CreateWidgetSchema = z.object({
-  name: z.string().min(1, 'Widget name is required').max(100),
+  name: z.string().trim().min(1, 'Widget name is required').max(100),
   fields: z.array(FieldSchema).min(1, 'At least one field is required')
 })
+
+function buildEmbedSnippet(req: Request, widgetId: string): string {
+  const origin = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`
+  return `<script src="${origin}/widget.v1.js?id=${widgetId}"></script>`
+}
+
+function serializeWidget(req: Request, widget: any) {
+  return {
+    id: widget.id,
+    name: widget.name,
+    fields: widget.fields || [],
+    api_key: widget.api_key,
+    embed_snippet: buildEmbedSnippet(req, widget.id),
+    created_at: widget.created_at
+  }
+}
 
 // POST /api/widgets - Create new widget
 router.post('/', validate(CreateWidgetSchema), async (req: Request, res: Response) => {
   try {
     const { name, fields } = req.body
-    const businessId = req.user!.id // From JWT, not request body
+    const businessId = req.user!.id
 
-    console.log(`[widgets] [create] User ID: ${businessId}, Widget name: ${name}`)
-
-    // Generate unique API key
     const apiKey = generateApiKey()
 
     const { data, error } = await supabaseAdmin
@@ -60,17 +67,12 @@ router.post('/', validate(CreateWidgetSchema), async (req: Request, res: Respons
       })
     }
 
-    console.log(`[widgets] [create] Created widget: ${data.id}`)
+    const widgetPayload = serializeWidget(req, data)
 
     return res.status(201).json({
       success: true,
-      widget: { // Changed from 'data' to 'widget'
-        id: data.id,
-        name: data.name,
-        fields: data.fields,
-        api_key: data.api_key,
-        created_at: data.created_at
-      }
+      data: widgetPayload,
+      widget: widgetPayload
     })
   } catch (error) {
     console.error('[widgets] [create] Exception:', error)
@@ -83,20 +85,13 @@ router.post('/', validate(CreateWidgetSchema), async (req: Request, res: Respons
 
 // GET /api/widgets - List all widgets for logged-in business
 router.get('/', async (req: Request, res: Response) => {
-  console.log(`[widgets] [list] ⭐ ROUTE HANDLER CALLED ⭐`)
   try {
-    const businessId = req.user!.id // Multi-tenant isolation
-
-    console.log(`[widgets] [list] ================================`)
-    console.log(`[widgets] [list] User ID: ${businessId}`)
-    console.log(`[widgets] [list] Request method: ${req.method}`)
-    console.log(`[widgets] [list] Request path: ${req.path}`)
-    console.log(`[widgets] [list] Request URL: ${req.originalUrl}`)
+    const businessId = req.user!.id
 
     const { data, error } = await supabaseAdmin
       .from('widgets')
       .select('id, name, fields, api_key, created_at')
-      .eq('business_id', businessId) // CRITICAL: filter by JWT user ID
+      .eq('business_id', businessId)
       .order('created_at', { ascending: false })
 
     if (error) {
@@ -107,16 +102,12 @@ router.get('/', async (req: Request, res: Response) => {
       })
     }
 
-    console.log(`[widgets] [list] Found ${data?.length || 0} widgets for user ${businessId}`)
-    if (data && data.length > 0) {
-      console.log(`[widgets] [list] Widget IDs:`, data.map(w => w.id))
-    }
-    console.log(`[widgets] [list] ================================`)
+    const widgets = (data || []).map((widget: any) => serializeWidget(req, widget))
 
-    // IMPORTANT: Return empty array if no widgets, don't return error
     return res.status(200).json({
       success: true,
-      widgets: data || [] // Changed from 'data' to 'widgets' to match frontend
+      data: widgets,
+      widgets
     })
   } catch (error) {
     console.error('[widgets] [list] Exception:', error)
@@ -131,34 +122,27 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params
-    const businessId = req.user!.id // Multi-tenant isolation
-
-    console.log(`[widgets] [get] User ID: ${businessId}, Widget ID: ${id}`)
+    const businessId = req.user!.id
 
     const { data, error } = await supabaseAdmin
       .from('widgets')
       .select('*')
       .eq('id', id)
-      .eq('business_id', businessId) // CRITICAL: ensure widget belongs to this business
+      .eq('business_id', businessId)
       .single()
 
-    if (error) {
-      console.error('[widgets] [get] Database error:', error)
-    }
-
-    if (!data) {
+    if (error || !data) {
       console.log(`[widgets] [get] Widget not found: ${id} for user: ${businessId}`)
-      return res.status(404).json({  // Changed from 400 to 404
+      return res.status(404).json({
         success: false,
         error: 'Widget not found'
       })
     }
 
-    console.log(`[widgets] [get] Found widget: ${data.name}`)
-
     return res.status(200).json({
       success: true,
-      widget: data // Changed from 'data' to 'widget' to match frontend
+      data: serializeWidget(req, data),
+      widget: serializeWidget(req, data)
     })
   } catch (error) {
     console.error('[widgets] [get] Exception:', error)
@@ -173,13 +157,13 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params
-    const businessId = req.user!.id // Multi-tenant isolation
+    const businessId = req.user!.id
 
     const { error } = await supabaseAdmin
       .from('widgets')
       .delete()
       .eq('id', id)
-      .eq('business_id', businessId) // CRITICAL: only delete if owned by this business
+      .eq('business_id', businessId)
 
     if (error) {
       console.error('[widgets] [delete]:', error)

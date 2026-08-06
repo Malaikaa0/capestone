@@ -12,7 +12,7 @@ export const validate = (schema: ZodSchema) => {
         return res.status(400).json({
           success: false,
           error: 'Invalid request data',
-          details: error.errors
+          details: error.flatten()
         })
       }
       next(error)
